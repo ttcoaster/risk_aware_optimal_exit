@@ -1,0 +1,3 @@
+# STEP 6-7 Validation policy diagnostics
+Run `python -m scripts.diagnose_full_training --freeze-run freeze66 --run-id diagnostics67`.
+Requires existing fullval65 and freeze66 artifacts and frozen model files. No training or inference. Seven CSV tables and audit.json. Reward pairs are R2 minus R1 at identical seed and checkpoint. Rounding takes precedence over suspension when requested quantity is zero. B1 equality is return equality, not proof of identical actions. No statistical inference or independent price-path accounting. Learning curves remain in fullval65; this stage adds behavioral diagnostics across checkpoints.
