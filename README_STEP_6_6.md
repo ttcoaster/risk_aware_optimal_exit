@@ -1,0 +1,3 @@
+# STEP 6-6 exploratory model freeze
+Run `python -m unittest discover -s tests -p test_model_selection.py -v`, then `python -m scripts.freeze_models --training-run full65 --validation-run fullval65 --run-id freeze66`.
+Retains all five seeds at each group-selected checkpoint and at 102400 as fixed-budget controls. No test inference, no retraining. Selection rule is retrospective, not preregistered. Freeze records source hashes, not copies of models. Local model files must remain available. Audit recomputes mean return, variance, CEQ, MDD and exposure from episode rows; it does not replay actions or independently recompute every trace metric. Existing STEP 6-5 modules required.
