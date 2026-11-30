@@ -43,3 +43,9 @@ __pycache__/
 /artifacts/action73_report/
 /action73_report.zip
 /actionval73_report.zip
+
+/artifacts/state_training/
+/artifacts/state_evaluation/
+/artifacts/state74_report/
+/state74_report.zip
+/stateval74_report.zip
