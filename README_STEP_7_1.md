@@ -1,0 +1,8 @@
+# STEP 7-1 — Ablation experiment design
+
+From repository root, run `python -m scripts.prepare_ablation --integrity-run integrity68 --run-id ablation71`.
+Requires intact STEP 6 artifacts and original configuration/data. No training or policy inference; hashes include the input files containing test dates, but no test performance is evaluated. Rechecks all 90 checkpoint hashes, the frozen validation file hashes, current configuration/data and the linkage to the previous audit. Does not rerun the full diagnostic audit or independently reproduce model predictions.
+
+Output: `artifacts/ablation_plans/ablation71/plan.json` (exclusive new directory). 55 jobs: PPO reward lambda .1/.25 (10), PPO/DQN binary R1/R2 (20), DQN minimum-one R1 (5), PPO/DQN market-feature zeroing R1/R2 (20). All five original seeds, three checkpoints, 102400 steps. R1 effective penalty zero. Existing baseline remains unchanged. Primary fixed-budget comparison; secondary validation-selected checkpoint, all seeds retained. Exposure and benchmark protocol is declarative, implementation follows in later steps. The original training engine rejects changed configurations; a dedicated ablation runner is required in STEP 7-2 onward. No job is executed by this planner.
+
+Plan hash covers configuration, input fingerprints, baseline registry, design, jobs and protocol; runtime metadata is recorded separately. Do not edit the generated plan. If changing design, version the protocol and create a new run before training. A2C remains in baseline but is not newly trained. Tests: `python -m unittest discover -s tests -p test_ablation_design.py -v`.

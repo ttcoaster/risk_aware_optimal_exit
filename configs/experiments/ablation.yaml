@@ -1,0 +1,10 @@
+schema_version: 1
+reward:
+  algorithms: [PPO]
+  lambdas: [0.1, 0.25]
+action:
+  binary_algorithms: [PPO, DQN]
+  minimum_one_algorithm: DQN
+  minimum_one_reward: R1
+state:
+  algorithms: [PPO, DQN]
