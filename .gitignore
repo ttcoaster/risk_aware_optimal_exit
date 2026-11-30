@@ -37,3 +37,9 @@ __pycache__/
 /artifacts/baseline_integrity/
 
 /artifacts/ablation_plans/
+
+/artifacts/action_training/
+/artifacts/action_evaluation/
+/artifacts/action73_report/
+/action73_report.zip
+/actionval73_report.zip
