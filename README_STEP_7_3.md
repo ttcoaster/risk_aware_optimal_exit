@@ -1,0 +1,2 @@
+# STEP 7-3 Action Ablation
+Additive files only. A0 maps 0/1 to original 0/4. A2 preserves original floor except positive zero-quantity requests map to an equivalent original action executing one share. Suspension handling unchanged. Trace action is effective original action; requested_action is model action. All economic metrics reuse baseline formulas. No test evaluation. Integration then full training then validation. No automatic resume.
