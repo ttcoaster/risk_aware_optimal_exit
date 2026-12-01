@@ -1,0 +1,3 @@
+# STEP 7-7 — validation freeze
+Run `python -m unittest discover -s tests -p test_ablation_freeze.py -v`, then full regression, then `python -m scripts.freeze_ablation --run-id ablationfreeze77`.
+Requires original model binaries and all prior artifacts. No training or test inference. Fixed and selected roles retained, all five seeds. Exposure calibration is frozen even for failed matches; use within_1pp when interpreting validation comparisons. Output is an immutable manifest referencing existing model files, not a copy of them. Preserve all source artifacts. A failed run may leave a .partial directory; inspect before retrying with a new run ID.
