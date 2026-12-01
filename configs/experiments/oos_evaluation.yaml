@@ -1,0 +1,21 @@
+schema_version: 1
+primary_role: fixed
+secondary_role: selected
+primary_metric: ceq
+risk_aversion: 3.0
+cvar_alpha: 0.05
+bootstrap:
+  method: synchronized_non_circular_moving_block
+  block_lengths: [3, 6, 9]
+  primary_block_length: 6
+  repetitions: 5000
+  seed: 42
+  confidence: 0.95
+  multiplicity: Holm
+  "null": two_sided_centered_bootstrap
+  seed_aggregation: mean_of_seed_specific_ceq
+  primary_family: fixed_ablation_and_em1_and_B0_B1
+  secondary: all_other_comparisons_descriptive
+cost_multipliers: [0.5, 1.0, 2.0]
+subgroups: [symbol, start_year, B0_return_sign, nonoverlap_offset]
+exposure_tolerance: 0.01
