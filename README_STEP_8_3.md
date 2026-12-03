@@ -1,0 +1,4 @@
+# STEP 8-3 — Frozen exposure comparison
+No training, no test calibration. Integration uses three validation episodes and three frozen schedules. Full run uses oos81 and oos82, 97 unique frozen family/day schedules, 34,920 candidate rows, 510 role matches, 183,600 paired rows, 102 group rows. EM3 reuses equivalent EM1 executions by episode. Validation and test tolerance flags are distinct. All matches retained, including gaps above 1pp. No causal or significance claims. Existing frozen files unchanged.
+
+Run `python -m scripts.evaluate_oos_exposure --run-id exposureint83 --integration` then `python -m scripts.evaluate_oos_exposure --run-id exposure83`. Output artifacts/oos_exposure. Failed runs leave .partial; no automatic resume. Verify integration before full. Five unit tests; full local environment not reproduced in packaging environment.
