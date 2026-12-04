@@ -1,0 +1,4 @@
+# STEP 9-3 — Policy behavior
+Read existing audited OOS traces only. No training or inference. Run from project root:
+`python -m scripts.analyze_policy_behavior --report-id report91 --learning-id learning92 --run-id behavior93`
+Six CSVs and five PNGs. Request outcomes distinguish hold, fill, blocked, and allowed_no_fill. Rates are conditional on requests, undefined for zero requests. Group statistics are equal-weight seed means, not pooled across seeds. Case examples use seed 42 and the upper median B0 return within positive/negative episodes; descriptive, not independent evidence. No forced sale at horizon. Plot ends at actual termination. Do not use Python -O (assertions are validation guards). Existing outputs are not overwritten. Full local CLI requires report91 and audit87; core calculations tested on actual OOS report.
