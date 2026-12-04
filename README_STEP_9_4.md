@@ -1,0 +1,3 @@
+# STEP 9-4 — Ablation synthesis
+Run from project root: `python -m scripts.analyze_ablation_report --report-id report91 --learning-id learning92 --behavior-id behavior93 --run-id ablation94`.
+Uses frozen 102400 checkpoints, 17 predefined contrasts (8 reward, 5 action, 4 state). Differences are left minus right; CEQ in decimal units, plots in bp. Existing primary block-6 inference is copied, not recomputed; Holm remains across all 68 primary comparisons. Validation and test contrasts are descriptive, not independent replications. No new training or test inference. No-op includes blocked requests; undefined rates remain missing. S0 masks explicit market features, not all price information. Output is exclusive; inspect any partial directory before retrying with a new ID.
