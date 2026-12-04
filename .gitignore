@@ -1,74 +1,61 @@
+# ============================================================
+# E1 v0.5 — Risk-Aware Optimal Exit
+# Git Ignore Configuration
+# ============================================================
+
+# Local credentials and secrets
 .env
 .env.*
 !.env.example
 
+# Python cache and build files
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
 
-data/raw/
-data/processed/
-models/
+# Local virtual environments
+.venv/
+venv/
 
-# Downloaded archives
+# Windows / macOS system files
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Temporary and backup files
+*.bak
+*.tmp
+*.swp
+*~
+
+# Financial datasets
+/data/
+
+# Trained models and checkpoints
+/models/
+
+# Generated experiment artifacts
+# Generated experiment artifacts
+/artifacts/*
+
+# Required preprocessing parameters
+!/artifacts/normalization/
+/artifacts/normalization/*
+!/artifacts/normalization/s1_train_scaler.json
+
+# Generated report archives
+*_report.zip
+
+# Downloaded setup archives
 /E1_*.zip
 
 # Temporary setup directory
 /E1_Kiwoom_REST_Setup/
 
-# Financial datasets
-/data/
-
-# Generated experiment artifacts
-/artifacts/agent_smoke/
-/artifacts/evaluation/
-/artifacts/experiment_plans/
-/artifacts/step_4_4_review/
-/artifacts/tracked_training/
-/artifacts/training_engine/
-
-# Local credentials
-.env
-.env.*
-!.env.example
-
-# Python cache
-__pycache__/
-*.pyc
-/artifacts/baseline_integrity/
-
-/artifacts/ablation_plans/
-
-/artifacts/action_training/
-/artifacts/action_evaluation/
-/artifacts/action73_report/
-/action73_report.zip
-/actionval73_report.zip
-
-/artifacts/state_training/
-/artifacts/state_evaluation/
-/artifacts/state74_report/
-/state74_report.zip
-/stateval74_report.zip
-
-/artifacts/exposure_evaluation/
-/exposure75_report.zip
-/artifacts/oos_plans/
-/oos81_report.zip
-/artifacts/oos_statistics/
-/statistics84_report.zip
-/artifacts/oos_costs/
-/costs85_report.zip
-/artifacts/oos_subgroups/
-/subgroups86_report.zip
-/artifacts/oos_audit/
-/audit87_report.zip
-/artifacts/final_report/
-/report91_report.zip
-/artifacts/learning_dynamics/
-/learning92_report.zip
-/artifacts/policy_behavior/
-/behavior93_report.zip  
-/artifacts/ablation_report/
-/ablation94_report.zip
-/artifacts/financial_report/
-/financial95_report.zip
+/test.py
