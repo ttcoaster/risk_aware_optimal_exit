@@ -1,341 +1,129 @@
-# ARDS-X — Regime Classifier (조정 · 단기 과매도 · 하락 · 침체 판별)
+# Risk-Aware Optimal Exit with Reinforcement Learning (E1 v0.5)
 
-> *"하락에는 네 가지 얼굴이 있다 — 건강한 조정, 단기 과매도, 구조적 하락, 그리고 침체. 똑같이 빨갛게 보이지만, 처방은 정반대다."*
+[한국어](README.md) | [English](README_EN.md)
 
-**시리즈**: vibe-investing — [ARDS](../ARDS%3A%20Adaptive%20Recession-Defensive%20Strategy/) 의 실데이터 확장 모듈 (eXtension)
-**저자**: 김호광 (Dennis Kim / HoKwang Kim) · Betalabs Inc. · ORCID [0009-0002-0962-2175](https://orcid.org/0009-0002-0962-2175)
-**작성일**: 2026-06-06 · **버전**: v1.1 · **라이선스**: MIT
+서강대학교 강화학습 개인 프로젝트 · 2026
 
-> **v1.1 변경점** (피드백 반영): ① **금리 스트레스 축** + 하락유형 라벨(침체형/금리형/밸류형) 추가 — "침체 Composite는 낮은데 왜 떨어지나(금리 쇼크)"를 구분하고 ARDS Tier2 TLT/IEF 헤지 작동 여부를 조건부로 안내. ② **히스테리시스**(진입/이탈 밴드 + N일 확인)로 레짐 핑퐁/휩쏘 방지. ③ 백테스트에 **신뢰도 캘리브레이션(Brier)** 추가. 자세한 검증 결과는 §6.5.
+## 1. 프로젝트 개요
 
----
+이미 보유한 주식의 매도 시점과 수량을 순차적으로 결정하는 강화학습 문제이다. 신규 매수나 종목 선택이 아니라 청산 정책을 학습하며, 규칙 기반 전략 대비 경제적 성과와 보상·행동·상태 설계의 영향을 검증한다.
 
-## 1. 한눈에 보기 (TL;DR)
+## 2. 데이터 및 환경
 
-ARDS-X 는 **"미국 빅테크 + AI/인프라 복합체와 S&P500·Nasdaq100 이 지금 *조정*인지, *단기 과매도*인지, *구조적 하락*인지, *침체로 인한 자산 리밸런싱*인지"를 실데이터로 자동 분류**하는 퀀트 확장입니다.
+Kiwoom REST API 수정주가 OHLCV, 국내 8종목. 60거래일 의사결정 구간(61개 가격 행), stride 20. 시간순 분할: Train 2005–2018 (1,310), Validation 2019–2022 (376), Test 2023–2026-11-12 (360). 시장 특징은 학습 데이터에서 추정한 평균·scale로 표준화하고 ±10 clipping한다.
 
-- **ARDS 원본**은 LLM 프롬프트로 5-Factor Recession Composite 를 *추정*하고 synthetic 백테스트를 냈습니다.
-- **ARDS-X 는 동일한 5-Factor 를 실데이터(FRED 무료 CSV + yfinance)로 직접 계산**하고, 여기에 **가격구조(드로다운·추세·과매도) 축**을 더해 **2-축 레짐 맵**을 만듭니다.
-- 결과는 5개 상태 중 하나로 분류되고, 각 상태는 **자매 전략(AMQS / ARDS)으로의 핸드오프**까지 제시합니다.
+종목: 기아, SK하이닉스, 현대차, 삼성전자, NAVER, 카카오, 신한지주, KB금융.
 
-```
-quant/run.py  →  dashboard/data/latest.json  →  dashboard/index.html
- (실데이터 계산)        (레짐 판정 결과)            (대시보드 시각화)
-```
+### MDP 및 체결
 
----
+S1: 1/5/20일 수익률, 20일 변동성, 20일 MA 괴리율, 주식 비중, 잔여 수량 비율, 잔여 기간 비율, Drawdown (최종 9차원). S0는 시장 특징 5개를 마스킹하며 간접 가격 정보는 남는다. A1: Hold/25/50/75/100% 매도; A0: Hold/전량 매도; A2: 양의 매도 요청이 정수 절삭으로 0주가 되는 경우 최소 1주 보정.
 
-## 2. 왜 이게 필요한가 — "조정 vs 하락 vs 침체" 의 함정
+초기 100주, 현금 0. t 종가 관측 → t+1 시가 체결 → t+1 종가 평가. 수수료 0.1%, 세금 0.2%, 슬리피지 0.1%의 예시 비용. 전량 매도 또는 horizon 종료; 잔여 주식은 종가 평가하며 강제 매도하지 않는다.
 
-투자자가 가장 자주 틀리는 지점은 **하락의 *성격*을 오판**하는 것입니다.
+R1 = log(V_next / V_current)
 
-| 보이는 현상 | 실제 성격 | 올바른 행동 | 오판 시 결과 |
+R2 = R1 − λ max(0, DD_next − DD_current)
+
+## 3. 알고리즘과 실험 설계
+
+SB3 PPO/A2C/DQN, MlpPolicy [64,64], CPU, γ=1, learning rate=0.0003. PPO n_steps=128, batch=64, epochs=4; A2C n_steps=16; DQN buffer=10,000, learning_starts=128, batch=64, train_freq=4, target_update_interval=250. 상세 설정은 [configs](configs/) 참조. R2 λ=0.5 및 PPO λ=0.1/0.25 비교.
+
+17개 그룹 × 5 seeds = 85 jobs, 8,704,000 transitions, 255 checkpoints. 고정 102,400 transition checkpoint가 주 분석이며 validation-selected는 보조 분석이다. 140개 동결 RL 모델과 9개 벤치마크를 360 test episodes에서 평가했다. B0 보유, B1 즉시청산, B2 손절, B3 익절, B4 복합, B5 trailing, B6 분할매도, B7 무작위 및 EM1 노출 매칭 비교.
+
+## 4. 주요 결과
+
+최고 fixed RL PPO_R1 CEQ 1.399% (seed SD 0.369%p), B3 1.593%. 68개 주요 비교 중 명목 유의 6개, Holm 보정 후 0개. R2 즉시청산 유인과 A1 정수 매도 No-op을 관찰했고 A2는 실행 정합성을 개선했으나 경제적 개선을 보장하지 않았다. Validation과 Test의 결과 방향이 자주 역전되었다.
+
+CEQ 위험회피 계수 3, CVaR 5%, 동기화 moving-block bootstrap 5,000회, primary block 6 (3/9 민감도). 실제 basic 95% CI 사용(초기 STEP 8-1 문서의 percentile 표현과 차이). Seed 간 분산과 금융 표본 불확실성을 구분한다. 유의하지 않음은 동등성 증명이 아니다.
+
+## 5. 외부 코드 출처·사용·수정·이유
+
+아래는 제출 전 소스 ZIP의 import 및 구현을 기준으로 한 구분이다. 외부 패키지 API 활용과 원본 소스 수정은 다르다. 원본 라이브러리 수정이나 복제는 확인되지 않았으며, 자체 구현은 프로젝트의 환경·실험·평가 코드에 해당한다.
+
+| 출처 | 사용 코드/API | 수정·자체 구현 | 이유 |
 |---|---|---|---|
-| 지수가 빠진다 | **조정** (상승추세 내 눌림) | 분할매수 / 보유 | (오판: 공포 매도 → 바닥에 던짐) |
-| 지수가 빠진다 | **단기 과매도** | 전술적 반등 매수 | (오판: 추세 추종 매도) |
-| 지수가 빠진다 | **구조적 하락** | 리스크 축소 / 헤지 | (오판: "조정"이라 믿고 물타기 → 큰 손실) |
-| 지수가 빠진다 | **침체 리밸런싱** | 방어 포트폴리오 전환 | (오판: 저점매수 → 침체 내내 손실 누적) |
+| [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) | PPO/A2C/DQN, learn/predict/save/load, Monitor, BaseCallback, Logger, DummyVecEnv | 원본 알고리즘 수정 미확인; `src/experiments/training_engine.py`, `checkpoint_tracking.py`에서 설정·Guard·Tracker 구현 | 동일 예산 비교, 학습 로그, checkpoint 및 재현성 |
+| [Gymnasium](https://github.com/Farama-Foundation/Gymnasium) | Env, spaces, Wrapper, ObservationWrapper, check_env | `src/envs/`의 OptimalExitEnv, TrainingEnv, FiniteHorizon, 정규화 및 ablation wrapper | 금융 체결·회계·종료 의미 및 통제 실험 구현 |
+| [PyTorch](https://github.com/pytorch/pytorch) | SB3 백엔드, RNG API | `checkpoint_tracking.py`의 RNG 저장·복원, CPU 설정; 원본 수정 미확인 | 평가가 학습 난수 흐름을 변경하지 않도록 통제 |
+| [Kiwoom REST API](https://openapi.kiwoom.com/) | 인증 및 일봉 조회 | `src/data/kiwoom_daily.py`, batch 수집·검증 | 실제 데이터 수집, 주문 기능 없이 연구용 읽기 전용 |
 
-**핵심 통찰**: 같은 -10% 하락이라도, *거시(매크로)가 건강하면 조정*이고, *거시가 무너지고 있으면 침체의 시작*입니다. 가격만 봐서는 절대 구분할 수 없습니다. 그래서 ARDS-X 는 **거시 축과 가격 축을 함께** 봅니다.
+Pandas/NumPy/PyArrow/Matplotlib/PyYAML/requests는 데이터 처리·저장·시각화·설정·HTTP에 활용한다. VectorBT, QuantStats, FinanceDataReader는 초기 후보 및 lock에 존재하지만 핵심 src/scripts에서 직접 import가 확인되지 않았다. FinRL, TensorTrade, Qlib 등은 초기 검토 후보로 최종 핵심 경로 사용이 확인되지 않았다. AI 코딩 지원을 사용했으며, 단위 테스트와 실험 감사로 검증했다.
 
----
+## 6. 설치 및 실행
 
-## 3. 2-축 레짐 맵 (핵심 설계)
+Windows PowerShell, Python 3.11. 아래 명령은 저장소 루트에서 실행한다. lock 파일은 원래 환경의 스냅샷이며 플랫폼별 설치 가능성은 별도 확인이 필요하다.
 
-```
-가격
-스트레스
- (Y)
-  ▲
-높음│   조정/딥          하락 · 분배
-    │ (추세 유지, 약세)  (추세 붕괴, 매크로는 아직)
-    │                    → 리스크 축소
-    │─────────────────┼─────────────────
-    │   단기 과매도        침체 리밸런싱
-    │ (반등 후보)        (매크로가 하락을 주도)
-낮음│ → 전술 매수         → ARDS 방어 전환
-    └─────────────────┴─────────────────▶
-      낮음                     높음   거시 침체 Composite (X)
+```powershell
+git clone https://github.com/ttcoaster/risk_aware_optimal_exit.git
+cd risk_aware_optimal_exit
+conda create -n optimal-risk-exit python=3.11 pip -y
+conda activate optimal-risk-exit
+python -m pip install -r requirements-lock.txt
+python -m pip check
+python -m unittest discover -s tests -v
 ```
 
-- **X축 = 거시 침체축**: ARDS 의 5-Factor Recession Composite (0~100). *"이 하락이 매크로 때문인가?"*
-- **Y축 = 가격 스트레스축**: 드로다운 깊이 + 추세 붕괴 정도 (0~100). *"테이프가 얼마나 망가졌나?"*
-- **오버레이 = 단기 과매도**: RSI(14) · Bollinger %B · 20일선 ATR 이탈. *"단기 반등 여지가 있나?"*
+### 데이터 준비
 
----
+Kiwoom 실계좌 API 접근 권한 필요. 키를 Git에 저장하지 않는다. 아래는 데이터 재구성 명령이며 원본 데이터의 동일성을 보장하지 않는다. 기존 동결 평가에는 원래 데이터와 scaler를 보존한다.
 
-## 4. 분류 로직 (5 State)
-
-판정은 **우선순위 순서**로 적용됩니다 (위에서부터 먼저 맞으면 확정).
-
-| # | 상태 | 트리거 조건 | 행동 | 핸드오프 |
-|---|---|---|---|---|
-| 1 | **자산 리밸런싱 (침체)** `RECESSION_REBALANCE` | 거시 Composite ≥ 55 **AND** (지수 드로다운 ≤ -5% **또는** 추세 붕괴) | 방어 전환·자본보존 | **→ ARDS / ARDS-Defense** |
-| 2 | **하락 / 분배** `DOWNTREND_DISTRIBUTION` | 추세 붕괴(200일선 이탈·데드크로스·폭 약화) **AND** 드로다운 ≤ -12%, 거시는 아직 < 55 | 리스크 축소·헤지, 저점매수 보류 | (거시 55 돌파 시 침체로 격상) |
-| 3 | **단기 과매도** `OVERSOLD_BOUNCE` | 과매도 점수 높음 **AND** 추세 대체로 유지 | 전술·소규모 분할매수 + 타이트 손절 | **→ AMQS DIP_BUY** |
-| 4 | **조정** `CORRECTION` | 드로다운 -5%~-12%, 추세 유지, 거시 양호 | 보유 + 우량 분할매수 | (RSI 과매도 시 ③ 으로) |
-| 5 | **정상 상승추세** `UPTREND_HEALTHY` | 드로다운 < -5%, 200일선 위, 거시 양호 | 리스크온 유지 | **→ AMQS 모멘텀** |
-
-> **설계 철학**: ARDS-X 는 *단독으로 매매하지 않습니다.* 이 모듈의 역할은 **"지금 어떤 전략 책(book)을 펴야 하는가"를 판정하는 스위치**입니다 — 조정/과매도면 모멘텀(AMQS), 침체면 방어(ARDS).
-
-### 4.1 금리 스트레스 축 + 하락유형 라벨 (v1.1)
-
-2축(거시 침체 × 가격 스트레스)만으로는 *"침체 Composite는 낮은데 왜 떨어지나"* 를 설명 못 합니다 — **금리 쇼크**가 그 사각지대입니다. 그래서 **Rate Stress 서브컴포지트**를 더해 하락의 *원인*을 라벨링합니다.
-
-**Rate Stress (0~100)** = `0.35·R1 + 0.25·R2 + 0.20·R3 + 0.20·R4`
-- R1 10Y 금리 20일 변화(bp) · R2 2Y(또는 5Y) 변화 · R3 5Y 기대인플레(브레이크이븐) 변화 · R4 MOVE(또는 10Y 실현변동성)
-
-**하락유형 라벨** (가격 스트레스가 유의미할 때만):
-
-| 라벨 | 조건 | TLT/IEF 처방 |
-|---|---|---|
-| **침체형** `RECESSION_DRIVEN` | 거시 Composite ≥ 55 | TLT/IEF 듀레이션 = **헤지** (금리 인하 수혜). ARDS Tier2 장기국채 활성화 OK |
-| **금리형** `RATE_DRIVEN` | Rate Stress ≥ 55, 거시 < 55 | ⚠️ TLT/IEF = **추가 익스포저** (주식과 동반 하락). 장기국채 축소 → 단기채(BIL/SHV)·금(GLD) 대체 |
-| **밸류에이션형** `VALUATION_DRIVEN` | 둘 다 미만 | 멀티플 압축/크라우딩 청산. TLT 헤지 제한적, 현금·인버스(SH/PSQ)가 적합 |
-
-> 처방이 정반대인 이유 = ARDS 원본의 *"disinflation recession vs sticky-inflation recession"* 논쟁(README §5.4)과 동일선상. 백테스트에서 **금리형 하락의 향후 60일 수익률은 -7.3%** 로, 침체 축이 놓치는 진짜 위험 구간을 라벨이 분리해 냅니다(§6.5).
-
-### 4.2 히스테리시스 (휩쏘 방지, v1.1)
-
-경계에서 RSI가 흔들리면 레짐이 핑퐁됩니다. 두 가지로 막습니다:
-- **진입/이탈 밴드 분리**: 예) 과매도는 RSI 30 *진입* / 38 *이탈* — 30~38 사이 핑퐁 제거. 드로다운·거시 침체에도 동일.
-- **N일 확인**: 새 raw 레짐이 **2거래일 연속** 유지돼야 공식(committed) 레짐 전환. 그 전까지는 `전환대기` 로 표시되고 신뢰도를 하향.
-
-백테스트 결과 레짐 전환 횟수가 **249 → 88회(-65%)** 로 감소했습니다(§6.5).
-
----
-
-## 5. 5-Factor Recession Composite — 실데이터판
-
-ARDS 원본과 **동일한 가중치**, 그러나 **실데이터로 계산**합니다. 각 성분은 0~100 정규화 후 가중합.
-
-| 성분 | 가중치 | 1차 소스 (실데이터) | 폴백 (시장 프록시) |
-|---|---|---|---|
-| **A. 수익률 곡선** | 30% | FRED `T10Y3M`, `T10Y2Y` | yfinance `^TNX-^IRX` (10Y-3M), `^TNX-^FVX` |
-| **B. Sahm Rule** | 25% | FRED `UNRATE` (3M MA − 12M 최저) | — (FRED 전용) |
-| **C. ISM 프록시** | 15% | 구리/금 `CPER/GLD` + 산업재 `XLI/SPY` 상대강도 | (항상 시장 프록시) |
-| **D. LEI 프록시** | 15% | FRED `ICSA`(신규청구) + `PERMIT`(주택허가) | — (FRED 전용) |
-| **E. 신용/금융** | 15% | FRED `BAMLH0A0HYM2`(HY OAS) + `NFCI` | yfinance `HYG/IEF` 상대강도 + HYG 드로다운 |
-
-**결측 처리**: 특정 성분 데이터가 없으면 해당 가중치를 빼고 **재정규화**합니다. 대시보드는 각 성분이 `실데이터(live)` / `프록시(proxy)` / `결측(missing)` 인지 라벨로 표시하고, 결측이 2개 이상이면 **신뢰도를 하향**합니다. *조용히 가짜 숫자를 만들지 않습니다.*
-
-> **설계 의의**: 핵심 팩터인 **수익률 곡선(30%)과 신용(15%) = 45%** 는 yfinance 만으로도 계산되므로, FRED 가 다운되어도 시스템은 작동합니다. 노동(Sahm)·선행지수는 FRED 전용이라 best-effort 입니다.
-
----
-
-## 6. 가격구조 지표 (Technical Layer)
-
-각 종목·지수에 대해 계산:
-
-- **드로다운**: 52주 고점 대비 하락폭 — *"얼마나 빠졌나"*
-- **추세 무결성**: 50/200일선 위치, 골든/데드크로스, 200일선 21일 기울기 — *"추세가 깨졌나"*
-- **과매도**: RSI(14), Bollinger %B, 20일선 ATR 이탈 배수, 연속 음봉 — *"반등 여지"*
-- **폭(Breadth)**: 복합체 종목 중 200일선 위 비중(%) — *"소수만 버티나, 다같이 무너지나"*
-- **모멘텀**: 6개월 수익률
-
-여기서 두 합성점수가 나옵니다:
-- **하락 점수(Decline Score, 0~100)**: 드로다운 깊이 + 200일선 이탈 + 데드크로스 + 하락 기울기 + 음의 모멘텀
-- **과매도 점수(Oversold Score, 0~100)**: RSI + 볼린저 하단 + ATR 이탈 + 연속 음봉
-
----
-
-## 6.5 백테스트 검증 (2014–2026, ^NDX 2,914 거래일)
-
-`quant/backtest.py` 는 과거 매 거래일에 ARDS-X 가 내렸을 분류를 **룩어헤드 없이** 재현하고, 그 분류가 맞았는지를 *향후 수익률*로 검증합니다. (거시 축은 역사적 FRED 가 없어 시장 프록시 60%만 사용 — 실시간판보다 거시 정밀도는 낮습니다.)
-
-### (a) 상태별 향후 수익률 — 가설: 조정/과매도는 +, 하락/침체는 − (히스테리시스 적용)
-
-| 상태 | 비중(시간) | 향후 20일 | 향후 60일 | 60일 승률 | 판정 |
-|---|---|---|---|---|---|
-| 정상 상승 | 65.4% | +1.06% | +2.96% | 70.8% | ✅ |
-| **조정** | 13.0% | +2.48% | **+5.32%** | 74.9% | ✅ 저점매수 유효 |
-| **단기 과매도** | 1.1% | +0.67% | **+6.45%** | 87.9% | ✅ 반등 유효 |
-| **하락 / 분배** | 5.0% | +0.12% | **−1.52%** | 49.0% | ✅ 경계 정당 |
-| 침체 리밸런싱 | 15.5% | +3.01% | **+10.92%** | 85.8% | ⚠️ **역신호** |
-
-> **핵심 발견**: 조정·과매도·하락 분류는 가설대로 작동(조정/과매도 60일 +5~6%대, 하락 구간 마이너스). 그러나 **`침체 리밸런싱` 은 향후 수익률이 가장 높습니다(+11%)** — *시장 프록시만으로 만든 거시 축이 2022–24 곡선 역전 내내 침체를 과다 발화(BEAR_TRAP)* 하기 때문. **실시간판이 FRED Sahm Rule·LEI 실데이터를 쓰는 이유**입니다. → 이 한계를 **(d) 금리형 라벨이 직접 보완**합니다.
-
-### (b) 레짐 스위치 전략 vs Buy & Hold (^NDX)
-
-risk-on{상승·조정·과매도} = NDX 롱, 방어{하락·침체} = 현금 (익일 적용):
-
-| | 총수익 | CAGR | 변동성 | Sharpe | MDD | 시장노출 |
-|---|---|---|---|---|---|---|
-| Buy & Hold | +594.5% | 18.3% | 22.0% | 0.87 | −35.6% | 100% |
-| **ARDS-X 스위치** | +200.0% | 10.0% | 15.5% | 0.69 | **−30.5%** | 79% |
-
-> 2014–2026 강세장에서 방어 오버레이는 수익을 깎는 대신 MDD/변동성을 낮춥니다("강세장에서 방어는 세금"). ARDS-X 는 단독 알파가 아니라 **레짐 스위치**이므로 이는 "방어 비용"의 참고치입니다.
-
-### (c) 히스테리시스 — 휩쏘(레짐 전환 횟수) 감소
-
-| | 레짐 전환 횟수 |
-|---|---|
-| 밴드·확인 없음 | 249회 |
-| **히스테리시스 적용** | **88회 (−65%)** |
-
-> 진입/이탈 밴드 + 2일 확인만으로 불필요한 전환의 3분의 2가 사라집니다 — 경계 핑퐁 휩쏘 직접 제거.
-
-### (d) 하락유형 라벨 — 금리형이 진짜 위험을 분리해 낸다 ★
-
-| 하락유형 | 일수 | 향후 20일 | 향후 60일 |
-|---|---|---|---|
-| 침체형 `RECESSION_DRIVEN` | 301 | +3.70% | +11.46% (프록시 BEAR_TRAP) |
-| **금리형** `RATE_DRIVEN` | 81 | **−1.84%** | **−7.27%** |
-| 밸류에이션형 `VALUATION_DRIVEN` | 312 | +1.98% | +5.11% |
-
-> **이번 추가의 핵심 성과**: 침체 축이 과다발화로 놓치는 진짜 위험 구간을, **금리형 라벨이 향후 60일 −7.3% 로 정확히 분리**해 냅니다. 즉 "Composite는 낮은데 떨어지는" 하락의 가장 위험한 부분집합을 새 축이 식별합니다. (이 구간에서 TLT는 헤지가 아니라 추가 손실원 → Tier2 조건부 게이팅의 근거.)
-
-### (e) 신뢰도 캘리브레이션 (Brier = 0.281)
-
-"신뢰도 X%가 실제로 X% 적중하는가"를 검증. 정답 = risk-on이면 향후20일 +, 방어면 −.
-
-| 신뢰도 구간 | 표본 | 예측 | 실제 적중 |
-|---|---|---|---|
-| 50–60% | 315 | 57.6% | 44.8% |
-| 60–70% | 538 | 62.7% | **59.9%** ✅ |
-| 70–80% | 237 | 77.6% | 68.8% |
-| 80–95% | 1804 | 86.9% | **61.0%** ⚠️ 과신 |
-
-> **정직한 결과**: 60–70% 구간은 잘 보정돼 있으나, **상단(80%+)은 과신**(86.9% 예측 vs 61.0% 실제)입니다. 즉 현재 신뢰도 점수는 고확신 구간에서 과대평가되며, 이는 *향후 보정(recalibration) 과제*입니다 — 본 자체가 SSRN 워킹페이퍼급 연구 트랙(2024-08 엔캐리·2025-04 관세 쇼크가 정성 사례).
-
-실행: `python backtest.py` → `backtest_state_stats.csv` · `backtest_equity.csv` · `backtest_calibration.csv` · `backtest_decline_types.csv` 생성.
-
----
-
-## 7. 분석 유니버스
-
-```
-┌─ 지수 (분류 대상)
-│   ^GSPC (S&P 500) · ^NDX (Nasdaq-100)
-│
-├─ 빅테크 / Mega-cap
-│   AAPL · MSFT · GOOGL · AMZN · META · NVDA · TSLA
-│
-├─ AI 반도체 / 네트워킹
-│   AVGO · AMD · TSM · MU · ASML
-│
-└─ AI 인프라 (전력·냉각·데이터센터·DB)
-    VRT · SMCI · ANET · DELL · ORCL · CEG
+```powershell
+$env:KIWOOM_REAL_APP_KEY = Read-Host 'Kiwoom REAL App Key'
+$env:KIWOOM_REAL_APP_SECRET = Read-Host 'Kiwoom REAL App Secret'
+python -m src.data.download_kiwoom_batch --symbols 000270 000660 005380 005930 035420 035720 055550 105560 --start 2005-01-01 --end 2026-11-12 --mode real
+python -m src.data.validate_kiwoom_universe
+python -m src.features.build_s1_features
+python -m src.data.build_episode_manifest --horizon 60 --stride 20
 ```
 
-거시 시장 프록시(보이지 않는 입력): `^TNX ^IRX ^FVX HYG LQD IEF CPER GLD XLI SPY`
+저장된 `artifacts/normalization/s1_train_scaler.json`을 사용한다. 신규 학습용 scaler 재생성은 `python -m scripts.audit_observation_scaler`로 가능하나 기존 파일을 덮어쓸 수 있으므로 별도 작업 복사본에서만 실행한다.
 
----
+### 학습 및 검증 예시
 
-## 8. 사용법
-
-### 8.1 퀀트 실행 (데이터 생성)
-
-```bash
-cd quant
-pip install -r requirements.txt          # yfinance, pandas, numpy
-python run.py                            # → ../dashboard/data/latest.json 생성
-python run.py --print                    # 콘솔에 전체 JSON 도 출력
-python run.py --out /tmp/snapshot.json   # 출력 경로 지정
+```powershell
+python -m scripts.train_agent_smoke --algorithm all --reward both --steps 2048 --run-id smoke01
+python -m scripts.prepare_experiment --profile pilot --run-id pilot61
+python -m scripts.run_pilot --plan-id pilot61 --run-id pilot64
+python -m scripts.evaluate_pilot --training-run pilot64 --run-id pilotval64
+python -m scripts.prepare_experiment --profile full_training --run-id full61
+python -m scripts.run_full_training --plan-id full61 --run-id full65
+python -m scripts.evaluate_full_training --training-run full65 --run-id fullval65
 ```
 
-- 데이터는 **전부 무료** (yfinance + FRED 무료 CSV, **API 키 불필요**).
-- 네트워크가 막히면 `quant/data/cache/` 캐시로 폴백합니다.
-- FRED 서버가 느리거나 다운(504)이어도 **빠르게 실패**하고 시장 프록시로 계속 진행합니다.
+위 명령은 신규 실행 예시이며 기존 run ID를 덮어쓰지 않는다. STEP 6-3 추적 검증, STEP 6-6~8 감사 및 STEP 7 ablation 선행 조건은 [개발 기록](docs/development/) 순서대로 수행한다.
 
-### 8.2 대시보드 보기
+### 동결 OOS 및 보고서
 
-```bash
-cd dashboard
-python3 -m http.server 8080
-# 브라우저에서 http://localhost:8080  (정적 파일이라 어떤 서버든 OK)
+원래 모델·데이터·manifest·상위 산출물이 있어야 한다. `python -m scripts.prepare_oos --freeze-run ablationfreeze77 --run-id oos81` 이후 `python -m scripts.evaluate_oos --plan-id oos81 --run-id oos82`를 실행한다. STEP 8-3~8-7의 노출·통계·비용·하위그룹·감사를 순서대로 완료해야 아래 보고서 명령이 실행된다.
+
+```powershell
+python -m scripts.prepare_final_report --audit-run audit87 --run-id report91
+python -m scripts.analyze_learning --report-id report91 --run-id learning92
+python -m scripts.analyze_policy_behavior --report-id report91 --learning-id learning92 --run-id behavior93
+python -m scripts.analyze_ablation_report --report-id report91 --learning-id learning92 --behavior-id behavior93 --run-id ablation94
+python -m scripts.analyze_financial_report --report-id report91 --learning-id learning92 --ablation-id ablation94 --run-id financial95
 ```
 
-대시보드는 `data/latest.json` 을 읽어:
-- 최종 레짐 판정 + 행동/핸드오프
-- 2-축 레짐 맵 (현재 위치 점)
-- 5-Factor 거시 분해 (실데이터/프록시/결측 라벨)
-- 지수·복합체 테이블 (드로다운·추세·RSI·하락/과매도 점수)
-- 그룹별(빅테크/AI반도체/AI인프라) 집계
+## 7. 저장소 구조 및 제출 자료
 
-를 보여줍니다.
-
-### 8.3 자동화 (선택)
-
-```bash
-# 매 영업일 장 마감 후 갱신 (cron 예시)
-0 6 * * 2-6  cd /path/to/quant && /usr/bin/python3 run.py
+```text
+configs/            # YAML
+src/data/           # Data / scaler
+src/features/       # S1 features
+src/envs/           # Custom RL environment
+src/experiments/    # Training / ablation
+src/evaluation/     # Metrics / evaluation
+src/policies/       # Benchmarks
+src/oos/            # Frozen evaluation
+src/reporting/      # Report analysis
+scripts/            # CLI entry points
+tests/              # Unit / regression tests
+docs/development/   # Development history
+reports/            # Final report (to be published)
 ```
 
----
+최종 보고서: `reports/E1_Final_Report_v2.pptx` 및 PDF (업로드 후 제공). 학습 모델 다운로드: **공개 링크 추가 필요**. 원본 데이터 및 대용량 산출물은 Git에서 제외되므로 clone만으로 전체 동결 실험을 재현할 수 없다. 모델·manifest·필수 입력의 배포 및 접근 권한을 확인해야 한다.
 
-## 9. 리포지토리 구조
+## 8. 한계
 
-```
-ARDS — Adaptive Recession-Defensive Strategy for AI_QQQ/   (= ARDS-X)
-├── README.md                ← 본 문서 (설명 + 철학)
-├── README_EN.md             ← English
-├── llms.txt                 ← LLM 에이전트용 요약
-├── prompts/                 ← LLM 교차검증용 프롬프트 (코드와 동일 로직)
-│   ├── ARDS-X_kr.MD         ← 한국어
-│   ├── ARDS-X_en.MD         ← English
-│   └── ARDS-X_cn.MD         ← 中文
-├── quant/
-│   ├── config.py            ← 유니버스·가중치·임계값·금리·히스테리시스
-│   ├── datafeed.py          ← yfinance + FRED 무료 CSV (캐시·폴백)
-│   ├── macro.py             ← 5-Factor Recession Composite (실데이터)
-│   ├── rates.py             ← Rate Stress 서브컴포지트 + 하락유형 라벨 (v1.1)
-│   ├── technical.py         ← 드로다운·추세·과매도·폭 지표
-│   ├── classifier.py        ← 레짐 분류 엔진 + 히스테리시스 (핵심)
-│   ├── run.py               ← 파이프라인 → latest.json
-│   ├── backtest.py          ← 과거 검증 (히스테리시스·하락유형·캘리브레이션)
-│   ├── backtest_state_stats.csv   ← 상태별 향후 수익률
-│   ├── backtest_decline_types.csv ← 하락유형별 향후 수익률 (v1.1)
-│   ├── backtest_calibration.csv   ← 신뢰도 캘리브레이션 (v1.1)
-│   ├── backtest_equity.csv        ← 일별 NAV (스위치 vs Buy&Hold)
-│   └── requirements.txt
-└── dashboard/
-    ├── index.html · styles.css · app.js · serve.py
-    └── data/latest.json     ← 엔진이 생성 (샘플 포함)
-```
-
----
-
-## 10. ARDS 계보 & 자매 전략
-
-| 전략 | 역할 | 입력 | 본 모듈과의 관계 |
-|---|---|---|---|
-| **AMQS** (Momentum) | 강세장 알파 | 4-Factor Momentum | ARDS-X 가 *조정/과매도/상승* 판정 시 핸드오프 |
-| **ARDS** (Defensive) | 침체 헤지 | 5-Factor Recession (LLM 추정) | ARDS-X 의 거시 축이 **실데이터판** |
-| **ARDS-Defense** | 방어 심화 | — | 침체 판정 시 방어 포트폴리오 |
-| **ARDS-X** (본 모듈) | **레짐 스위치** | 실데이터 거시 + 가격구조 | *"어떤 책을 펼지"* 판정 |
-
-> ARDS-X 는 ARDS 가 던진 질문 — *"지금이 침체 경고 구간인가?"* — 을 **LLM 추정이 아니라 실데이터로** 다시 답하고, 거기에 *"그렇다면 이 하락은 조정인가 침체인가?"* 라는 가격구조 질문을 더한 확장입니다.
-
----
-
-## 11. 한계와 면책
-
-- **레짐 분류는 후행/동행 지표 기반**입니다. 전환점을 정확히 예측하지 못하며, 급변장에서는 늦을 수 있습니다.
-- **임계값(55점, -12% 등)은 휴리스틱**입니다. 시장 국면에 따라 보정이 필요합니다. `config.py` 에서 조정하세요.
-- **시장 프록시(구리/금, HYG/IEF)는 진짜 ISM/HY OAS 가 아닙니다.** FRED 실데이터가 더 정확하므로, 가능하면 FRED 가 살아있을 때 캐시를 채워두세요.
-- **BEAR_TRAP 위험**: 2022–23 처럼 수익률 곡선이 역전돼도 18개월 무착륙(no-landing)이 이어질 수 있습니다. 거시 신호가 항상 옳지 않습니다.
-- 본 자료는 **교육·연구용 시뮬레이션**이며 투자 권유가 아닙니다. 모든 판단과 책임은 투자자 본인에게 있습니다.
-
----
-
-## 12. 인용
-
-```bibtex
-@misc{kim2026ardsx,
-  author       = {Kim, HoKwang (Dennis)},
-  title        = {ARDS-X: A Real-Data Regime Classifier for Distinguishing
-                  Correction, Oversold, Downtrend, and Recession-Driven
-                  Rebalancing in US Big-Tech / AI Infrastructure},
-  year         = {2026}, month = {June}, publisher = {GitHub},
-  journal      = {vibe-investing series},
-  howpublished = {\url{https://github.com/gameworkerkim/vibe-investing}},
-  note         = {ORCID: 0009-0002-0962-2175}
-}
-```
-
----
-
-> *"In a bull market, defense is a tax. In a bear market, defense is oxygen. ARDS-X is the barometer that tells you which one the air is."*
-
-**라이선스**: MIT · **최종 수정**: 2026-06-06
+8종목·45개 Test 시작일, 중첩 horizon, 수정주가 기반 회계, 예시 비용, 제한된 관측 및 표본외 일반화의 한계가 있다. 실제 투자 성과나 인과적 timing alpha를 입증하지 않는다. 최종 보고서 5종은 기존 동결 결과를 분석한 것으로 신규 학습이나 Test 재선택을 수행하지 않았다.
