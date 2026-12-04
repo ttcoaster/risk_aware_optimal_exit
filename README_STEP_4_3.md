@@ -1,0 +1,2 @@
+# STEP 4-3
+Add only the three Python files and this README. Existing scaler JSON and 8D environment remain unchanged. TrainingEnv appends current drawdown to the normalized observation for both rewards. Explicit reset seed restarts sampling; subsequent unseeded resets advance it. Fixed episode selection uses reset(options={'episode_id': ...}) with split guard. No agent training yet. Run test_training_env.py, full regression, then scripts.audit_training_env. Corporate actions remain unresolved; adjusted-price simulation is not exact historical share accounting.
