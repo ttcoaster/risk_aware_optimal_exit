@@ -122,7 +122,30 @@ docs/development/   # Development history
 reports/            # Final report (to be published)
 ```
 
-Final report: `reports/E1_Final_Report_v2.pptx` and PDF (available after upload). Trained model download: **public link pending**. Raw data and large artifacts are excluded from Git; cloning alone cannot reproduce the entire frozen experiment. Distribution and access to models, manifests and required inputs must be verified.
+Final report: `reports/E1_Final_Report_v2.pptx` and PDF (available after upload). ## Trained Model Downloads
+
+The trained reinforcement learning models used in the final out-of-sample evaluation are available through GitHub Releases.
+
+| Item | Description |
+|---|---|
+| RL algorithms | PPO, A2C, DQN |
+| Experimental groups | 17 |
+| Random seeds | 5 |
+| Training jobs | 85 |
+| Frozen RL models | 140 |
+| Model format | Stable-Baselines3 ZIP |
+
+- [GitHub Releases](https://github.com/ttcoaster/risk_aware_optimal_exit/releases/tag/v1.0.0)
+- [Download Trained Models](https://github.com/ttcoaster/risk_aware_optimal_exit/releases/download/v1.0.0/E1_Frozen_Models_20261207_175253.zip)
+
+### Model Installation
+
+1. Download the trained model archive from GitHub Releases.
+2. Extract the archive into the project root directory.
+3. Preserve the original directory structure under `artifacts/`.
+4. Follow the environment setup and evaluation instructions in this README.
+
+The release package includes the frozen trained models, the freeze manifest containing model paths and hashes, and training-based normalization parameters.
 
 ## 8. Limitations
 

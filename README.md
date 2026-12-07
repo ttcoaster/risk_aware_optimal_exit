@@ -122,7 +122,31 @@ docs/development/   # Development history
 reports/            # Final report (to be published)
 ```
 
-최종 보고서: `reports/E1_Final_Report_v2.pptx` 및 PDF (업로드 후 제공). 학습 모델 다운로드: **공개 링크 추가 필요**. 원본 데이터 및 대용량 산출물은 Git에서 제외되므로 clone만으로 전체 동결 실험을 재현할 수 없다. 모델·manifest·필수 입력의 배포 및 접근 권한을 확인해야 한다.
+최종 보고서: `reports/E1_Final_Report_v2.pptx` 및 PDF (업로드 후 제공). 
+## 학습된 모델 다운로드 (Trained Models)
+
+본 프로젝트의 최종 표본외 평가(Out-of-Sample Evaluation)에 사용된 학습 모델은 GitHub Releases를 통해 제공한다.
+
+| 항목 | 내용 |
+|---|---|
+| 강화학습 알고리즘 | PPO, A2C, DQN |
+| 실험 그룹 | 17개 |
+| Random Seed | 5개 |
+| 전체 학습 Job | 85개 |
+| 최종 동결 모델 | 140개 |
+| 모델 형식 | Stable-Baselines3 ZIP |
+
+- [GitHub Release 페이지](https://github.com/ttcoaster/risk_aware_optimal_exit/releases/tag/v1.0.0)
+- [학습 모델 ZIP 다운로드](https://github.com/ttcoaster/risk_aware_optimal_exit/releases/download/v1.0.0/E1_Frozen_Models_20261207_175253.zip)
+
+### 모델 설치 방법
+
+1. GitHub Releases에서 학습 모델 ZIP을 다운로드한다.
+2. 프로젝트 루트 디렉터리에 압축을 해제한다.
+3. 기존 `artifacts/` 하위 디렉터리 구조를 유지한다.
+4. 프로젝트 실행 환경 및 평가 방법은 본 README의 실행 방법을 참고한다.
+
+배포 패키지에는 최종 동결 학습 모델, 모델 경로 및 해시를 기록한 Freeze Manifest, 학습 데이터 기반 정규화 파라미터가 포함되어 있다.
 
 ## 8. 한계
 
