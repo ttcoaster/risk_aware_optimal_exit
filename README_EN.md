@@ -36,18 +36,72 @@ Best fixed RL PPO_R1 CEQ was 1.399% (seed SD 0.369 percentage points), versus B3
 
 CEQ risk aversion 3, CVaR 5%, synchronized moving-block bootstrap with 5,000 draws, primary block 6 (3/9 sensitivity). Actual intervals are basic 95% CIs, differing from the percentile wording in STEP 8-1. Seed dispersion and financial sampling uncertainty are distinct. Non-significance does not establish equivalence.
 
-## 5. External code provenance: use, modifications and rationale
+## 5. External Code Provenance: Use, Modifications, and Rationale
 
-The following distinctions are based on imports and implementation in the supplied pre-update source snapshot. Using package APIs is distinct from editing upstream source. No upstream edits or copied implementation were identified; custom implementation refers to the project environment, experiment and evaluation code.
+This project utilizes external open-source libraries and APIs. Using external library APIs is distinguished from directly modifying upstream source code.
 
-| Source | Used code/API | Modification/custom implementation | Rationale |
+Based on a review of source code imports, implementation details, and the development process, the following sections document the external code and APIs used, custom implementations and modifications, and their rationale. No direct upstream source modifications or copied implementations were identified. Custom implementation refers to the project's financial trading environment, data processing, experiment management, and evaluation modules.
+
+### 5.1 External Libraries and APIs Used
+
+| Source | Used Code/API | Modification/Custom Implementation | Rationale |
 |---|---|---|---|
-| [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) | PPO/A2C/DQN, learn/predict/save/load, Monitor, BaseCallback, Logger, DummyVecEnv | No upstream algorithm edits identified; custom configuration, Guard and Tracker in `src/experiments/training_engine.py` and `checkpoint_tracking.py` | Equal-budget comparisons, logging, checkpointing and reproducibility |
-| [Gymnasium](https://github.com/Farama-Foundation/Gymnasium) | Env, spaces, Wrapper, ObservationWrapper, check_env | Custom OptimalExitEnv, TrainingEnv, FiniteHorizon, normalization and ablation wrappers in `src/envs/` | Financial execution, accounting, terminal semantics and controlled experiments |
-| [PyTorch](https://github.com/pytorch/pytorch) | SB3 backend, RNG APIs | RNG preservation in `checkpoint_tracking.py`, CPU configuration; no upstream edits identified | Prevent evaluation from perturbing training RNG |
-| [Kiwoom REST API](https://openapi.kiwoom.com/) | Authentication and daily chart endpoints | Custom `src/data/kiwoom_daily.py`, batch retrieval and validation | Read-only historical research data, no order placement |
+| [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) | PPO/A2C/DQN, learn/predict/save/load, Monitor, BaseCallback, Logger, DummyVecEnv | No upstream algorithm modifications identified; custom configuration, Guard, and Tracker in `src/experiments/training_engine.py` and `src/experiments/checkpoint_tracking.py` | Equal-training-budget comparisons, training logging, checkpoint management, and experimental reproducibility |
+| [Gymnasium](https://github.com/Farama-Foundation/Gymnasium) | Env, spaces, Wrapper, ObservationWrapper, check_env | Custom OptimalExitEnv, TrainingEnv, FiniteHorizon, normalization and ablation wrappers in `src/envs/` | Financial execution, accounting, economic terminal conditions, and controlled experiments |
+| [PyTorch](https://github.com/pytorch/pytorch) | SB3 computational backend and RNG APIs | RNG preservation and restoration in `src/experiments/checkpoint_tracking.py`, and CPU configuration; no upstream modifications identified | Prevent intermediate evaluation and checkpoint management from perturbing the training RNG sequence |
+| [FinanceDataReader (FDR)](https://github.com/FinanceData/FinanceDataReader) | `fdr.DataReader()` for initial stock data collection, preparation, and diagnostic testing | Used the API without modifying upstream source; data collection and validation in `tests/test_fdr_data.py` and `tests/diagnose_fdr_data.py`. The final data collection pipeline was subsequently migrated to the Kiwoom REST API | Initial stock data acquisition and verification of data availability, followed by consolidation of the final data collection pipeline around the Kiwoom REST API |
+| [Kiwoom REST API](https://openapi.kiwoom.com/) | Authentication and daily stock chart endpoints | Custom `src/data/kiwoom_daily.py`, `src/data/download_kiwoom_batch.py`, and data validation modules | Historical stock market data acquisition and a consistent data pipeline. Used exclusively for read-only research purposes, without order placement |
 
-Pandas/NumPy/PyArrow/Matplotlib/PyYAML/requests support data processing, storage, visualization, configuration and HTTP. VectorBT, QuantStats and FinanceDataReader appear in initial plans and the lock file, but direct imports in core src/scripts were not identified. FinRL, TensorTrade and Qlib were considered initially but not identified in the final core execution path. AI-assisted coding was used, with unit tests and experiment audits for verification.
+### 5.2 Additional Libraries Used
+
+The following libraries support general data processing, storage, visualization, and execution environment configuration.
+
+| Library | Purpose |
+|---|---|
+| Pandas | Financial time-series processing and aggregation of experimental results |
+| NumPy | Numerical computation, financial performance metrics, and statistical analysis |
+| PyArrow | Parquet-based data storage and loading |
+| Matplotlib | Visualization of training progress and experimental results |
+| PyYAML | Experiment configuration management |
+| requests | HTTP communication with the Kiwoom REST API |
+
+### 5.3 Frameworks Considered During Initial Planning and Installation Checks
+
+The following libraries and frameworks were considered during the initial technology stack design but were not used in the actual project implementation, training, or evaluation.
+
+| Library/Framework | Initial Consideration | Final Usage |
+|---|---|---|
+| VectorBT | Backtesting and trading simulation | Installation, import, and version checks only in `env_test.py`. Not used in the actual implementation |
+| QuantStats | Financial performance metrics and performance reporting | Installation, import, and version checks only in `env_test.py`. Not used in the actual implementation |
+| FinRL | Financial reinforcement learning environments and training pipelines | Initially considered. Not used in the actual implementation |
+| TensorTrade | Financial trading environments and reinforcement learning systems | Initially considered. Not used in the actual implementation |
+| Qlib | Financial data processing and quantitative research pipelines | Initially considered. Not used in the actual implementation |
+| NautilusTrader | Trade execution and backtesting engines | Initially considered. Not used in the actual implementation |
+| Lumibot | Trading strategy implementation and backtesting | Initially considered. Not used in the actual implementation |
+
+VectorBT and QuantStats were installed and imported solely to verify the initial Python environment. Their backtesting, trading simulation, and financial performance analysis functionalities were not used in the actual project.
+
+Instead of adopting a separate financial framework, this project implements a Gymnasium-based trading environment and custom accounting, reward, benchmark, backtesting, and performance evaluation modules. This approach enables direct control over the action space, transaction costs, reward structure, terminal conditions, and experimental settings of the optimal exit problem.
+
+Unlike the unused frameworks listed above, FinanceDataReader was actively used for initial stock data preparation and data collection tests. The final data collection pipeline was subsequently implemented using the Kiwoom REST API.
+
+### 5.4 Custom Implementation Scope and AI-Assisted Development
+
+This project utilizes reinforcement learning algorithms provided by Stable-Baselines3. It does not claim to implement the original PPO, A2C, or DQN algorithms from scratch.
+
+The main custom implementation components include:
+
+- Gymnasium-based Risk-Aware Optimal Exit trading environment
+- Accounting modules for sell-order execution, transaction costs, and portfolio valuation
+- State space, action space, and reward function design
+- Data collection, preprocessing, and training-data-based normalization
+- Multi-seed training and checkpoint management
+- Reward, Action, and State Ablation Studies
+- Benchmark strategies and financial performance metric calculations
+- Out-of-sample evaluation, statistical testing, and transaction cost sensitivity analysis
+- Experimental integrity verification and final report generation
+
+AI-assisted coding was used during development. Unit tests, integration tests, experiment audits, and integrity verification procedures were conducted to verify implementation correctness and the reliability of experimental results.
 
 ## 6. Installation and execution
 
