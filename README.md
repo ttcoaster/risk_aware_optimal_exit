@@ -38,16 +38,70 @@ CEQ 위험회피 계수 3, CVaR 5%, 동기화 moving-block bootstrap 5,000회, p
 
 ## 5. 외부 코드 출처·사용·수정·이유
 
-아래는 제출 전 소스 ZIP의 import 및 구현을 기준으로 한 구분이다. 외부 패키지 API 활용과 원본 소스 수정은 다르다. 원본 라이브러리 수정이나 복제는 확인되지 않았으며, 자체 구현은 프로젝트의 환경·실험·평가 코드에 해당한다.
+본 프로젝트는 외부 오픈소스 라이브러리 및 API를 활용하였으며, 외부 라이브러리의 API 활용과 원본 소스코드의 직접 수정은 구분한다.
+
+소스코드의 import, 구현 내용 및 개발 과정 확인 결과를 기준으로 실제 사용한 외부 코드와 API, 자체 구현 및 수정 내용, 해당 구현의 이유를 아래와 같이 명시한다. 원본 라이브러리의 직접 수정이나 소스코드 복제는 확인되지 않았으며, 자체 구현은 프로젝트의 금융 거래 환경, 데이터 처리, 실험 관리 및 평가 코드에 해당한다.
+
+### 5.1 실제 사용한 외부 라이브러리 및 API
 
 | 출처 | 사용 코드/API | 수정·자체 구현 | 이유 |
 |---|---|---|---|
-| [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) | PPO/A2C/DQN, learn/predict/save/load, Monitor, BaseCallback, Logger, DummyVecEnv | 원본 알고리즘 수정 미확인; `src/experiments/training_engine.py`, `checkpoint_tracking.py`에서 설정·Guard·Tracker 구현 | 동일 예산 비교, 학습 로그, checkpoint 및 재현성 |
-| [Gymnasium](https://github.com/Farama-Foundation/Gymnasium) | Env, spaces, Wrapper, ObservationWrapper, check_env | `src/envs/`의 OptimalExitEnv, TrainingEnv, FiniteHorizon, 정규화 및 ablation wrapper | 금융 체결·회계·종료 의미 및 통제 실험 구현 |
-| [PyTorch](https://github.com/pytorch/pytorch) | SB3 백엔드, RNG API | `checkpoint_tracking.py`의 RNG 저장·복원, CPU 설정; 원본 수정 미확인 | 평가가 학습 난수 흐름을 변경하지 않도록 통제 |
-| [Kiwoom REST API](https://openapi.kiwoom.com/) | 인증 및 일봉 조회 | `src/data/kiwoom_daily.py`, batch 수집·검증 | 실제 데이터 수집, 주문 기능 없이 연구용 읽기 전용 |
+| [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) | PPO/A2C/DQN, learn/predict/save/load, Monitor, BaseCallback, Logger, DummyVecEnv | 원본 알고리즘 수정 미확인; `src/experiments/training_engine.py`, `src/experiments/checkpoint_tracking.py`에서 설정·Guard·Tracker 구현 | 동일 학습 예산에서 알고리즘 비교, 학습 로그 관리, checkpoint 관리 및 실험 재현성 확보 |
+| [Gymnasium](https://github.com/Farama-Foundation/Gymnasium) | Env, spaces, Wrapper, ObservationWrapper, check_env | `src/envs/`의 OptimalExitEnv, TrainingEnv, FiniteHorizon, 정규화 및 ablation wrapper 자체 구현 | 금융 거래 체결·회계 처리·경제적 종료 조건 및 통제 실험 구현 |
+| [PyTorch](https://github.com/pytorch/pytorch) | SB3 연산 백엔드, RNG API | `src/experiments/checkpoint_tracking.py`의 RNG 저장·복원 및 CPU 설정; 원본 수정 미확인 | 중간 평가 및 checkpoint 관리가 학습 과정의 난수 흐름을 변경하지 않도록 통제 |
+| [FinanceDataReader (FDR)](https://github.com/FinanceData/FinanceDataReader) | `fdr.DataReader()`를 이용한 초기 주식 데이터 수집·준비 및 진단 테스트 | 원본 수정 없이 API 활용; `tests/test_fdr_data.py`, `tests/diagnose_fdr_data.py`에서 데이터 수집 및 검증 수행. 최종 데이터 수집은 Kiwoom REST API 기반으로 전환 | 초기 주식 데이터 확보 및 데이터 수집 가능성 검증. 이후 최종 데이터 수집 파이프라인을 Kiwoom REST API 기반으로 일원화 |
+| [Kiwoom REST API](https://openapi.kiwoom.com/) | 인증 및 일봉 조회 API | `src/data/kiwoom_daily.py`, `src/data/download_kiwoom_batch.py` 및 데이터 검증 모듈 자체 구현 | 실제 주식시장 데이터 수집 및 일관된 데이터 파이프라인 구축. 주문 기능 없이 연구용 읽기 전용으로 활용 |
 
-Pandas/NumPy/PyArrow/Matplotlib/PyYAML/requests는 데이터 처리·저장·시각화·설정·HTTP에 활용한다. VectorBT, QuantStats, FinanceDataReader는 초기 후보 및 lock에 존재하지만 핵심 src/scripts에서 직접 import가 확인되지 않았다. FinRL, TensorTrade, Qlib 등은 초기 검토 후보로 최종 핵심 경로 사용이 확인되지 않았다. AI 코딩 지원을 사용했으며, 단위 테스트와 실험 감사로 검증했다.
+### 5.2 기타 사용 라이브러리
+
+다음 라이브러리는 프로젝트의 일반적인 데이터 처리, 저장, 시각화 및 실행 환경 구성에 활용하였다.
+
+| 라이브러리 | 사용 목적 |
+|---|---|
+| Pandas | 금융 시계열 데이터 처리 및 실험 결과 집계 |
+| NumPy | 수치 연산, 금융 성과지표 계산 및 통계 분석 |
+| PyArrow | Parquet 기반 데이터 저장 및 로딩 |
+| Matplotlib | 학습 과정 및 실험 결과 시각화 |
+| PyYAML | 실험 설정 파일 관리 |
+| requests | Kiwoom REST API를 이용한 HTTP 통신 |
+
+### 5.3 초기 검토 및 설치 확인에만 사용한 프레임워크
+
+다음 라이브러리 및 프레임워크는 초기 기술 스택 설계 과정에서 검토하였으나, 실제 프로젝트 구현·학습·평가에는 사용하지 않았다.
+
+| 라이브러리/프레임워크 | 초기 검토 목적 | 최종 사용 여부 |
+|---|---|---|
+| VectorBT | 백테스트 및 거래 시뮬레이션 | `env_test.py`에서 설치·import·버전 확인만 수행. 실제 구현에 미사용 |
+| QuantStats | 금융 성과지표 계산 및 성과 보고서 생성 | `env_test.py`에서 설치·import·버전 확인만 수행. 실제 구현에 미사용 |
+| FinRL | 금융 강화학습 환경 및 학습 파이프라인 | 초기 검토 후보. 실제 구현에 미사용 |
+| TensorTrade | 금융 거래 환경 및 강화학습 시스템 | 초기 검토 후보. 실제 구현에 미사용 |
+| Qlib | 금융 데이터 처리 및 퀀트 연구 파이프라인 | 초기 검토 후보. 실제 구현에 미사용 |
+| NautilusTrader | 거래 실행 및 백테스트 엔진 | 초기 검토 후보. 실제 구현에 미사용 |
+| Lumibot | 거래 전략 구현 및 백테스트 | 초기 검토 후보. 실제 구현에 미사용 |
+
+VectorBT와 QuantStats는 초기 가상환경 구성 과정에서 설치 및 정상적인 import 여부를 확인하였으나, 해당 라이브러리의 백테스트, 거래 시뮬레이션 및 금융 성과 분석 기능은 실제 프로젝트에서 사용하지 않았다.
+
+별도의 금융 프레임워크를 사용하는 대신 Gymnasium 기반의 금융 거래 환경과 자체 회계 처리, 보상 함수, 벤치마크, 백테스트 및 성과 평가 모듈을 구현하였다. 이는 청산 문제의 행동공간, 거래비용, 보상 구조, 종료 조건 및 실험 조건을 직접 통제하기 위함이다.
+
+FinanceDataReader는 위 미사용 프레임워크와 달리 초기 주식 데이터 준비 및 수집 테스트에 실제로 사용하였으며, 최종 데이터 수집 파이프라인은 Kiwoom REST API 기반으로 구성하였다.
+
+### 5.4 자체 구현 범위 및 AI 코딩 지원
+
+본 프로젝트는 Stable-Baselines3가 제공하는 강화학습 알고리즘을 활용하며, PPO, A2C 및 DQN의 원본 알고리즘을 처음부터 자체 구현한 것으로 주장하지 않는다.
+
+프로젝트의 주요 자체 구현 범위는 다음과 같다.
+
+- Gymnasium 기반 Risk-Aware Optimal Exit 거래 환경
+- 매도 체결, 거래비용 및 포트폴리오 가치 계산을 위한 회계 모듈
+- 상태공간, 행동공간 및 보상 함수 설계
+- 데이터 수집, 전처리 및 학습 데이터 기반 정규화
+- Multi-seed 학습 및 checkpoint 관리
+- Reward, Action, State Ablation Study
+- 벤치마크 전략 및 금융 성과지표 계산
+- 표본외 평가, 통계 검정 및 거래비용 민감도 분석
+- 실험 무결성 검증 및 최종 보고서 생성
+
+개발 과정에서 AI 코딩 지원을 활용하였으며, 구현 코드의 정상 작동 및 실험 결과의 신뢰성을 확인하기 위해 단위 테스트, 통합 테스트, 실험 감사 및 무결성 검증을 수행하였다.
 
 ## 6. 설치 및 실행
 
